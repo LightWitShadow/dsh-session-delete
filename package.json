@@ -4,9 +4,17 @@
   "private": true,
   "type": "module",
   "description": "Delete sessions from the sidebar '...' menu: host-side physical deletion (log + cache + registry) with a confirmation dialog",
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale"
+  ],
   "exports": {
     ".": "./index.js",
-    "./client": "./client.js"
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "dsh": {
     "bundle": {

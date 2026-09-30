@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session Delete",
+    "description": "Adds \"Delete session\" to each sidebar session menu and deletes the session for real — logs, projection cache and registry entries — cascading to its subagent sessions behind a confirmation dialog that previews them. Unlike archiving, this is not recoverable."
+  }
+}

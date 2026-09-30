@@ -293,10 +293,10 @@ window.__ModuleLoader__.load({
 .msd-deleteAction:not(:disabled){color:var(--dsw-alias-state-error-primary)}
 `;
         function installStyles() {
-            const TAG = 'data-plugin="@local/session-delete"';
+            const TAG = 'data-plugin="@local/dsh-session-delete"';
             if (document.querySelector(`style[${TAG}]`) !== null) return () => { };
             const element = document.createElement('style');
-            element.setAttribute('data-plugin', '@local/session-delete');
+            element.setAttribute('data-plugin', '@local/dsh-session-delete');
             element.textContent = CSS;
             document.head.appendChild(element);
             return () => { element.remove(); };

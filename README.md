@@ -15,10 +15,10 @@ DSH 0.2.0-rc.2 没有任何会话删除能力：侧栏没有入口，`sessionCon
 
 ```powershell
 # 通过官方 plugin_manager 安装（bundle 自带 dsh.bundle.patch，会自动插入 host 行）
-plugin_manager install_bundle C:\Users\<你>\.dsh\plugins\session-delete
+plugin_manager install_bundle C:\Users\<你>\.dsh\plugins\dsh-session-delete
 ```
 
-包声明了两半：`dsh.bundle.patch`（Host 行）与 `dsh.client`（Web 客户端模块）。卸载用 `plugin_manager remove_bundle @local/session-delete`。
+包声明了两半：`dsh.bundle.patch`（Host 行）与 `dsh.client`（Web 客户端模块）。卸载用 `plugin_manager remove_bundle @local/dsh-session-delete`。
 
 ## 结构
 
@@ -27,7 +27,36 @@ plugin_manager install_bundle C:\Users\<你>\.dsh\plugins\session-delete
 | `index.js` | **Host 半边**：注册 `POST /api/session-delete`，执行删除与级联 |
 | `client.js` | **Client 半边**：菜单项 + 确认弹窗 + 预览列表 |
 | `cordis.patch.yml` | 把 Host 行插进 profile |
+| `locale/en.json`、`locale/zh.json` | **DSH 插件描述**（见下节），供插件管理界面显示标题与简介 |
 | `delete.log` | 运行期诊断日志（每次尝试一行 JSON，git 已忽略） |
+
+## DSH 插件描述（`locale/<lang>.json`）
+
+DSH 的插件管理界面不执行插件代码，而是通过 Node 的 ESM 解析器读取两个**已导出的资源**来取显示信息（`dsh-app-boot` 的 `readPluginMeta`）：
+
+- `<包名>/package.json` —— 兜底取 `name`（标题）与 `description`（简介）
+- `<包名>/locale/en.json` —— 精确的英文资源；同目录下**每一个** `<lang>.json` 都会按同样的包名子路径再次解析，语言名即文件名
+
+文件格式：
+
+```jsonc
+// locale/en.json
+{ "meta": { "title": "Session Delete", "description": "…" } }
+// locale/zh.json —— 同样的结构，中文文案
+```
+
+因此 `package.json` 的 `exports` 必须放行这两个子路径，否则解析失败会被当成"没有元数据"（界面回落到裸包名）：
+
+```json
+"exports": {
+  ".": "./index.js",
+  "./client": "./client.js",
+  "./package.json": "./package.json",
+  "./locale/*.json": "./locale/*.json"
+}
+```
+
+约定：`locale/en.json` 必须存在，`meta.title`/`meta.description` 是唯一的两个字段；文件名必须是合法语言 id（`en`、`zh`、`zh-CN`…）。也可以在 `package.json` 顶层加 `icon`（≤256 KiB 的 SVG/PNG/JPEG/WebP，相对 manifest 目录）作为插件图标。
 
 ## 接口
 
@@ -81,7 +110,9 @@ finish(id) — 只做收尾
 
 **为什么父会话先预检**：级联是"子先父后"，如果父会话到最后一刻才发现删不掉（例如仍活着），子会话就已经被销毁了。现在把父的注销提前到最前面，**父不可删则整体不动**。
 
-**为什么注销要这么绕**：`agent.scope.dispose()` 只清 agent 自己的注册；真正的注销（`detachAgent()`/`detachSession()`）在 `dsh-agent-loop` 的**私有 teardown 闭包**里，绑在创建该会话的 owner fiber 上，从 agent 对象无法触达。因此这里用公开的注册表 API（`store` + `detachEntered`/`entry.detach()`）按**官方相同顺序**补完最后两步。源码依据：`dsh-agent-loop/lib/index.js` 的 `prepare()` teardown、`dsh-agent/lib/index.js` 的 `enter()/detachEntered()`、`dsh-session/lib/index.js` 的 `enter()/detachEntered()`。
+**为什么注销要这么绕**：`agent.scope.dispose()` 只清 agent 自己的注册；真正的注销（`detachAgent()`/`detachSession()`）在 `dsh-agent-loop` 的**私有 teardown 闭包**里，绑在创建该会话的 owner fiber 上，从 agent 对象无法触达。因此这里用注册表实例上的 `store` + `detachEntered`/`entry.detach()` 按**官方相同顺序**补完最后两步。源码依据：`dsh-agent-loop/lib/index.js` 的 `prepare()` teardown、`dsh-agent/lib/index.js` 的 `enter()/detachEntered()`、`dsh-session/lib/index.js` 的 `enter()/detachEntered()`。
+
+> 注意：这两个成员在 `dsh-agent` / `dsh-session` 里是 TypeScript `private`（`private store` / `private detachEntered`），**运行期存在、类型上不可见**——所以代码用 `?.` 逐步探测，探测不到就记 `detachAgent=no-store-api` 而不是崩溃。这是对私有 API 的依赖：官方改签名时本插件会退化为"活会话删不掉"（报 `still-live` 而不是假成功），需要跟着改。
 
 ## 诊断
 
@@ -108,9 +139,10 @@ finish(id) — 只做收尾
 
 ## 开发
 
-- 两处副本必须同步：`~/.dsh/plugins/session-delete/`（**运行源**，pnpm `link:` 指向它）与工作区开发副本。
+- 两处副本必须同步：`~/.dsh/plugins/dsh-session-delete/`（**运行源**，pnpm `link:` 指向它）与工作区开发副本。
 - **Host 半边改动需重启 DSH**（ESM 模块缓存）；**Client 半边改动刷新页面**即可。
 - Client 半边遵守官方规范：不 require 任何 `@deepseek-ai/*` 客户端包，样式自绘且类名带 `msd-` 前缀，只用 `--dsw-alias-*` 主题 token。
+- 改了 `package.json` 的 `exports` 或 `locale/*.json` 后，插件管理界面的标题/简介会跟着变（无需重启 Host，界面重新拉取即可）；`cordis.patch.yml` 的改动才需要重启。
 
 ## 测试要点
 
