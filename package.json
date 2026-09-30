@@ -1,0 +1,23 @@
+{
+  "name": "@local/dsh-session-delete",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Delete sessions from the sidebar '...' menu: host-side physical deletion (log + cache + registry) with a confirmation dialog",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

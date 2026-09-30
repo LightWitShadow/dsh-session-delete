@@ -1,0 +1,5 @@
+# Insert the host half; the client half (dsh.client in package.json) loads
+# in the web page and contributes the sidebar menu entry + confirm dialog.
+- insert:
+    - id: session-delete
+      name: '@local/dsh-session-delete'
