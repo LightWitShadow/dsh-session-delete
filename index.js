@@ -28,7 +28,9 @@
  * wound down fails the request without having destroyed children. Child
  * failures never block the rest and are reported back.
  *
- * Each attempt appends one line to `delete.log` beside this module.
+ * Each attempt reports one structured record through `ctx.logger`, the Harness
+ * logger this Host already uses, so diagnostics ride DSH's own output and this
+ * package never writes a log file of its own.
  *
  * This module is intentionally free of bare package imports (the profile
  * installs this package as a link, so only node: builtins resolve from it);
@@ -36,9 +38,8 @@
  *
  * @module @local/dsh-session-delete
  */
-import { appendFile, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { readdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 /** Cordis plugin name used by loader diagnostics. */
 const name = "session-delete";
@@ -59,10 +60,10 @@ const RM_RETRY_DELAY_MS = 400;
 const LIVE_RECHECK_DELAY_MS = 250;
 /** Cap on the descendant list one preview reports, so a huge tree cannot flood the UI. */
 const PREVIEW_LIMIT = 200;
-/** Append-only diagnostic log beside this module (git-ignored by `*.log`). */
-const LOG_PATH = join(dirname(fileURLToPath(import.meta.url)), "delete.log");
-/** When the log grows past this size it is rewritten keeping only its tail. */
-const LOG_MAX_BYTES = 1024 * 1024;
+/** Events naming a failure the requester could not act on: reported as errors. */
+const ERROR_EVENTS = new Set(["still-live", "rm-ineffective", "failed"]);
+/** Events naming a degraded but survivable outcome: reported as warnings. */
+const WARN_EVENTS = new Set(["rejected", "descendant-listing-failed", "child-failed", "cascade-partial"]);
 
 /**
  * Report the subagent descendants of one session without changing anything.
@@ -109,12 +110,12 @@ async function deleteSession(ctx, sessionId) {
         } catch (error) {
             // One unrecoverable child must not strand the rest of the cascade.
             childFailures.push({ sessionId: entry.id, error: errorMessage(error) });
-            await writeLog({ event: "child-failed", sessionId, childId: entry.id, error: errorMessage(error) });
+            logEvent(ctx, "child-failed", { sessionId, childId: entry.id, error: errorMessage(error) });
         }
     }
     const result = await finish(ctx, sessionId, sessionId, parentPlan);
     if (childFailures.length > 0) {
-        await writeLog({ event: "cascade-partial", sessionId, failures: childFailures.length });
+        logEvent(ctx, "cascade-partial", { sessionId, failures: childFailures.length });
     }
     return { ...result, deletedChildren, childFailures };
 }
@@ -139,7 +140,7 @@ async function listSubagentEntries(ctx, sessionId) {
             && SAFE_SESSION_ID.test(entry.id));
     } catch (error) {
         // A catalog that cannot be read leaves the parent deletion intact.
-        await writeLog({ event: "descendant-listing-failed", sessionId, error: errorMessage(error) });
+        logEvent(ctx, "descendant-listing-failed", { sessionId, error: errorMessage(error) });
         return [];
     }
 }
@@ -216,7 +217,7 @@ async function windDown(ctx, sessionId, targetId) {
             stillLive = agents?.get?.(targetId) !== undefined || ctx.get("sessions")?.get?.(targetId) !== undefined;
         }
         if (stillLive) {
-            await writeLog({ event: "still-live", sessionId, targetId, steps });
+            logEvent(ctx, "still-live", { sessionId, targetId, steps });
             throw new Error(`session "${targetId}" is still live after disposal; the sidebar would list it again`);
         }
     }
@@ -248,7 +249,7 @@ async function finish(ctx, sessionId, targetId, plan) {
         // A surviving directory means the rm did not take effect (handle held,
         // permissions, or a wrong path) — never report success for that.
         if (await isDirectory(dir)) {
-            await writeLog({ event: "rm-ineffective", sessionId, targetId, dir, steps });
+            logEvent(ctx, "rm-ineffective", { sessionId, targetId, dir, steps });
             throw new Error(`session directory still exists after removal: ${dir}`);
         }
     }
@@ -269,7 +270,7 @@ async function finish(ctx, sessionId, targetId, plan) {
     const bus = ctx.root ?? ctx;
     bus.emit("api-session/removed", targetId);
     ctx.emit("api-session/removed", targetId);
-    await writeLog({ event: "deleted", sessionId, targetId, wasLive, removedFiles: dir !== undefined, steps });
+    logEvent(ctx, "deleted", { sessionId, targetId, wasLive, removedFiles: dir !== undefined, steps });
     return { deleted: true, wasLive, removedFiles: dir !== undefined };
 }
 
@@ -340,17 +341,22 @@ function errorMessage(error) {
     return error instanceof Error ? error.message : String(error);
 }
 
-/** Append one diagnostic line beside the module, trimming the log when it grows. */
-async function writeLog(entry) {
-    const line = `${new Date().toISOString()} ${JSON.stringify(entry)}\n`;
+/**
+ * Report one diagnostic record through `ctx.logger` — the Harness logger the
+ * Host itself uses — so output rides DSH's own channel (the Host terminal, or
+ * the Desktop host's stdout) instead of a file beside this module.
+ *
+ * The event name selects the severity: a healthy deletion is `info`, a
+ * survivable degradation is a warning, and an unactionable failure is an error.
+ * @param ctx - plugin context carrying the logger service.
+ * @param event - outcome name, one of the sets declared with the log constants.
+ * @param fields - structured facts appended to the message as JSON.
+ */
+function logEvent(ctx, event, fields = {}) {
+    const level = ERROR_EVENTS.has(event) ? "error" : WARN_EVENTS.has(event) ? "warn" : "info";
     try {
-        const info = await stat(LOG_PATH).catch(() => undefined);
-        if (info !== undefined && info.size > LOG_MAX_BYTES) {
-            // Keep the tail: one recent window is what diagnosis needs.
-            const text = await readFile(LOG_PATH, "utf8").catch(() => "");
-            await writeFile(LOG_PATH, text.slice(-Math.floor(LOG_MAX_BYTES / 2)), "utf8");
-        }
-        await appendFile(LOG_PATH, line, "utf8");
+        // `%o` renders the facts as JSON, matching the previous line format.
+        ctx.logger?.[level]?.("session-delete: %s %o", event, fields);
     } catch { /* diagnostics are best effort */ }
 }
 
@@ -370,19 +376,16 @@ function apply(ctx) {
             try { body = await request.json(); } catch { body = undefined; }
             const sessionId = body?.sessionId;
             if (typeof sessionId !== "string" || !SAFE_SESSION_ID.test(sessionId)) {
-                await writeLog({ event: "rejected", reason: "invalid sessionId", sessionId: typeof sessionId === "string" ? sessionId : typeof sessionId });
+                logEvent(ctx, "rejected", { reason: "invalid sessionId", sessionId: typeof sessionId === "string" ? sessionId : typeof sessionId });
                 return jsonResponse({ ok: false, error: "invalid sessionId" }, 400);
             }
             try {
                 if (body?.preview === true) return jsonResponse({ ok: true, ...await previewSession(ctx, sessionId) });
-                const result = await deleteSession(ctx, sessionId);
-                const suffix = result.deletedChildren.length > 0 ? ` + ${String(result.deletedChildren.length)} child session(s)` : "";
-                ctx.logger?.info?.(`session-delete: deleted ${sessionId}${suffix}`);
-                return jsonResponse({ ok: true, ...result });
+                // `finish()` reports the `deleted` record, steps included.
+                return jsonResponse({ ok: true, ...await deleteSession(ctx, sessionId) });
             } catch (error) {
                 const message = errorMessage(error);
-                ctx.logger?.error?.(`session-delete: ${message}`);
-                await writeLog({ event: "failed", sessionId, error: message });
+                logEvent(ctx, "failed", { sessionId, error: message });
                 return jsonResponse({ ok: false, error: message }, 500);
             }
         }

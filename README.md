@@ -28,7 +28,8 @@ plugin_manager install_bundle C:\Users\<你>\.dsh\plugins\dsh-session-delete
 | `client.js` | **Client 半边**：菜单项 + 确认弹窗 + 预览列表 |
 | `cordis.patch.yml` | 把 Host 行插进 profile |
 | `locale/en.json`、`locale/zh.json` | **DSH 插件描述**（见下节），供插件管理界面显示标题与简介 |
-| `delete.log` | 运行期诊断日志（每次尝试一行 JSON，git 已忽略） |
+
+本包**不在自己目录下写任何文件**：运行期诊断走 DSH 自己的日志通道 `ctx.logger`（见「诊断」一节）。
 
 ## DSH 插件描述（`locale/<lang>.json`）
 
@@ -116,18 +117,18 @@ finish(id) — 只做收尾
 
 ## 诊断
 
-`delete.log`（与本模块同目录）每次尝试一行 JSON：
+诊断走 **DSH 官方日志通道 `ctx.logger`**（cordis 内建服务，任何插件的 `ctx` 上都有，不需要 import 任何包）：每次尝试一条
 
-```jsonc
-{"event":"deleted","targetId":"session-…","wasLive":true,"removedFiles":true,
+```text
+session-delete: deleted {"sessionId":"session-…","targetId":"session-…","wasLive":true,"removedFiles":true,
  "steps":["stat.cwd=…","live=true","detachAgent=ok","detachSession=ok","dir=…"]}
 ```
 
-`event` 取值：`deleted` / `failed` / `child-failed` / `cascade-partial` / `still-live` / `rm-ineffective` / `descendant-listing-failed` / `rejected`。
-`steps` 只记录异常与关键节点，出现 `still-live` 或 `rm-ineffective` 说明删除被强校验拦下（没有留下假成功）。
-
-> 该文件超过 1 MB 会自动只保留尾部（最近一窗口），一般无需手动清理；也可直接删除。
-> 想完全关掉诊断，删掉 `writeLog` 的两处调用即可。
+- **级别按事件名选**（`logEvent()`）：`deleted` → `info`；`rejected` / `descendant-listing-failed` / `child-failed` / `cascade-partial` → `warn`；`failed` / `still-live` / `rm-ineffective` → `error`。
+- 输出因此**与 DSH 自身输出同路**：CLI 模式是宿主终端，桌面版是桌面宿主进程的 stdout（`ctx.logger` 就是官方插件用来打日志的那个 logger，官方 300+ 处都这么用）。**插件目录不再产生任何文件。**
+- DSH **没有**"插件日志文件目录"，也**没有**运行期日志窗口：GUI 里唯一与日志有关的界面是插件管理器的安装输出（pnpm 的 stdout）；运行期日志由宿主自己的出口消费。所以不要在自己的目录里写日志文件。
+- `steps` 只记录异常与关键节点，出现 `still-live` 或 `rm-ineffective` 说明删除被强校验拦下（没有留下假成功）。
+- 想完全关掉诊断：把 `logEvent()` 的函数体改成空即可（所有调用点只要求它不抛异常）。
 
 ## 已知限制
 
@@ -146,7 +147,7 @@ finish(id) — 只做收尾
 
 ## 测试要点
 
-1. **冷会话**（未打开过的历史会话）：删除后目录与 projcache 一起消失，日志 `wasLive:false, removedFiles:true`。
-2. **活会话**（当前打开的会话）：删除后行立即消失且不再回来，日志应含 `live=true, detachAgent=ok, detachSession=ok`。
+1. **冷会话**（未打开过的历史会话）：删除后目录与 projcache 一起消失，`ctx.logger` 记录应含 `wasLive:false, removedFiles:true`。
+2. **活会话**（当前打开的会话）：删除后行立即消失且不再回来，记录应含 `live=true, detachAgent=ok, detachSession=ok`。
 3. **带子代理的会话**：弹窗预览应列出子会话；确认后子会话与父会话文件同时消失。
 4. **重复删除**：对已删除的 id 再删 → `session "…" not found`（无假成功）。
