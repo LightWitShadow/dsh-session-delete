@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
   "description": "Delete sessions from the sidebar '...' menu: host-side physical deletion (log + cache + registry) with a confirmation dialog",
   "files": [
     "index.js",
