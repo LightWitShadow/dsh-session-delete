@@ -34,6 +34,9 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
