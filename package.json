@@ -20,11 +20,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gundyagi/dsh-session-delete.git"
+    "url": "git+https://github.com/LightWitShadow/dsh-session-delete.git"
   },
-  "homepage": "https://github.com/gundyagi/dsh-session-delete#readme",
+  "homepage": "https://github.com/LightWitShadow/dsh-session-delete#readme",
   "bugs": {
-    "url": "https://github.com/gundyagi/dsh-session-delete/issues"
+    "url": "https://github.com/LightWitShadow/dsh-session-delete/issues"
   },
   "license": "MIT",
   "author": "gundyagi",
