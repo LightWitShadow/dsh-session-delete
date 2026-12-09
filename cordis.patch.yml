@@ -2,4 +2,4 @@
 # in the web page and contributes the sidebar menu entry + confirm dialog.
 - insert:
     - id: session-delete
-      name: '@local/dsh-session-delete'
+      name: '@gundyagi/dsh-session-delete'

@@ -1,18 +1,33 @@
 {
-  "name": "@local/dsh-session-delete",
+  "name": "@gundyagi/dsh-session-delete",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "engines": {
     "dsh": ">=0.2.2-rc.5 <0.3.0"
   },
   "description": "Delete sessions from the sidebar '...' menu: host-side physical deletion (log + cache + registry) with a confirmation dialog",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh-session-delete"
+  ],
   "files": [
     "index.js",
     "client.js",
     "cordis.patch.yml",
     "locale"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gundyagi/dsh-session-delete.git"
+  },
+  "homepage": "https://github.com/gundyagi/dsh-session-delete#readme",
+  "bugs": {
+    "url": "https://github.com/gundyagi/dsh-session-delete/issues"
+  },
+  "license": "MIT",
+  "author": "gundyagi",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

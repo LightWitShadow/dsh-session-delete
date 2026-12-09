@@ -1,4 +1,4 @@
-# session-delete — 在侧栏删除会话
+# @gundyagi/dsh-session-delete — 在侧栏删除会话
 
 DSH 侧栏会话行的「⋯」菜单里加一个**「删除会话」**，把会话**从磁盘物理删除**（不是归档）。
 
@@ -14,11 +14,18 @@ DSH 0.2.0-rc.2 没有任何会话删除能力：侧栏没有入口，`sessionCon
 ## 安装
 
 ```powershell
-# 通过官方 plugin_manager 安装（bundle 自带 dsh.bundle.patch，会自动插入 host 行）
-plugin_manager install_bundle C:\Users\<你>\.dsh\plugins\dsh-session-delete
+# 从 npm 安装（bundle 自带 dsh.bundle.patch，会自动插入 host 行）
+plugin_manager install_bundle @gundyagi/dsh-session-delete
+# 或
+dsh plugin --profile desktop add @gundyagi/dsh-session-delete
+
+# 卸载
+plugin_manager remove_bundle @gundyagi/dsh-session-delete
 ```
 
-包声明了两半：`dsh.bundle.patch`（Host 行）与 `dsh.client`（Web 客户端模块）。卸载用 `plugin_manager remove_bundle @local/dsh-session-delete`。
+开发时也可以 `install_bundle <本目录绝对路径>`。
+
+包声明了两半：`dsh.bundle.patch`（Host 行）与 `dsh.client`（Web 客户端模块）。
 
 ## 结构
 
@@ -140,7 +147,7 @@ session-delete: deleted {"sessionId":"session-…","targetId":"session-…","was
 
 ## 开发
 
-- 两处副本必须同步：`~/.dsh/plugins/dsh-session-delete/`（**运行源**，pnpm `link:` 指向它）与工作区开发副本。
+- 发布版从 npm 安装；开发时用 `link:` 指向本目录。改源码后需重启 DSH 才会加载新的模块。
 - **Host 半边改动需重启 DSH**（ESM 模块缓存）；**Client 半边改动刷新页面**即可。
 - Client 半边遵守官方规范：不 require 任何 `@deepseek-ai/*` 客户端包，样式自绘且类名带 `msd-` 前缀，只用 `--dsw-alias-*` 主题 token。
 - 改了 `package.json` 的 `exports` 或 `locale/*.json` 后，插件管理界面的标题/简介会跟着变（无需重启 Host，界面重新拉取即可）；`cordis.patch.yml` 的改动才需要重启。

@@ -1,5 +1,5 @@
 /**
- * @local/dsh-session-delete — Client half.
+ * @gundyagi/dsh-session-delete — Client half.
  *
  * Contributes "删除会话 / Delete session" to each sidebar session row's "..."
  * menu (`sidebar.workspaces.session.menu.item`, order 500, next to the
@@ -16,7 +16,7 @@
  * an `msd-` class prefix and only `--dsw-alias-*` theme tokens.
  */
 window.__ModuleLoader__.load({
-    id: '@local/dsh-session-delete',
+    id: '@gundyagi/dsh-session-delete',
     factory(require) {
         const React = require('react');
         const h = React.createElement;
@@ -293,10 +293,10 @@ window.__ModuleLoader__.load({
 .msd-deleteAction:not(:disabled){color:var(--dsw-alias-state-error-primary)}
 `;
         function installStyles() {
-            const TAG = 'data-plugin="@local/dsh-session-delete"';
+            const TAG = 'data-plugin="@gundyagi/dsh-session-delete"';
             if (document.querySelector(`style[${TAG}]`) !== null) return () => { };
             const element = document.createElement('style');
-            element.setAttribute('data-plugin', '@local/dsh-session-delete');
+            element.setAttribute('data-plugin', '@gundyagi/dsh-session-delete');
             element.textContent = CSS;
             document.head.appendChild(element);
             return () => { element.remove(); };

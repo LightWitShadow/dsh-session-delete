@@ -1,5 +1,5 @@
 /**
- * @local/dsh-session-delete — Host half.
+ * @gundyagi/dsh-session-delete — Host half.
  *
  * Registers one exact Fetch route on the Connection service's shared `/api`
  * channel (browser authentication and the Host/Origin fence already apply).
@@ -36,7 +36,7 @@
  * installs this package as a link, so only node: builtins resolve from it);
  * every harness capability arrives through live service objects.
  *
- * @module @local/dsh-session-delete
+ * @module @gundyagi/dsh-session-delete
  */
 import { readdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
