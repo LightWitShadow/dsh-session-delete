@@ -267,7 +267,17 @@ async function finish(ctx, sessionId, targetId, plan) {
     // Cold deletions produce no host-side event; announce to every client.
     // Live ones may already have heard from the controller — removal is set
     // semantics on the client, so a duplicate is harmless.
-    const bus = ctx.root ?? ctx;
+    //
+    // The root context is reached through its symbol. Cordis 4.0.0-rc.12
+    // (`@deepseek-ai/cordis` 4.2.0 here) removed the `ctx.root` property: it now
+    // reads as `undefined` instead of throwing, so the previous
+    // `ctx.root ?? ctx` ALWAYS fell back to this plugin's own context. That made
+    // the "root bus" emit a second copy of the `ctx.emit` below and left cold
+    // deletions with no announcement on the bus the client listens to. Verified
+    // against the running Cordis: `Context.root` is inherited through the
+    // prototype chain, so this resolves to the true root from a plugin context,
+    // an agent scope, and an isolated scope alike.
+    const bus = ctx[Symbol.for("cordis.root")] ?? ctx;
     bus.emit("api-session/removed", targetId);
     ctx.emit("api-session/removed", targetId);
     logEvent(ctx, "deleted", { sessionId, targetId, wasLive, removedFiles: dir !== undefined, steps });
